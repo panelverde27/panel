@@ -25,7 +25,7 @@ const Almacen = (() => {
      Sirve para juntar el móvil y el ordenador: de cada apunte gana el último cambio,
      y lo que quitas en uno se quita en el otro. */
   const DE_ESTE_APARATO = ["marcas", "aparato", "visto", "version", "tema", "mis-datos", "mis-datos-fecha"];
-  const ENTEROS = { libro: 0, foco: 0, turno: 0, saldos: 1 }; // no se mezclan por dentro
+  const ENTEROS = { libro: 0, foco: 0, turno: 0, saldos: 1, cuenta: 0, pagos: 1, "nominas-cobradas": 1, reto52: 1 }; // no se mezclan por dentro
   const SEP = "\u001f";
   const esLista = (v) => Array.isArray(v);
   const nombreDe = (x) => x && typeof x === "object" && (x.id || (x.titulo && x.fecha && `${x.titulo}|${x.fecha}`) || x.texto);

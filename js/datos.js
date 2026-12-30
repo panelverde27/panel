@@ -50,6 +50,7 @@ const Datos = (() => {
     banco, reglas: m.reglas || [], sinRegla: m.sinRegla || [], clasificados: m.clasificados || {},
     fijos: m.fijos || [], puntuales: m.puntuales || [],
     nomina: m.nomina || null, nominas: m.nominas || {}, inversion: m.inversion || 0,
+    cuenta: m.cuenta || null, previstos: m.previstos || [],
     deudas: m.deudas || [], meDeben: m.meDeben || [],
     anioObjetivos: m.anioObjetivos || new Date().getFullYear(),
     objetivos: m.objetivos || [],

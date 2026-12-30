@@ -76,6 +76,8 @@ const TARJETAS_TODAS = [
   { pantalla: "semana",   id: "salud",     titulo: "Sueño y entreno",        icono: "corazon",    color: "c-azul",    ancho: 12, anchoMedio: 6 },
   { pantalla: "semana",   id: "repaso",    titulo: "Repaso de la semana",    icono: "calendario", color: "c-azul",    ancho: 12, anchoMedio: 6 },
   { pantalla: "entreno",  id: "entreno",   titulo: "Entreno",                icono: "pesa",       color: "c-acento",  ancho: 12, anchoMedio: 6 },
+  { pantalla: "dinero",   id: "cuenta",    titulo: "Tu cuenta",              icono: "cartera",    color: "c-acento",  ancho: 12, anchoMedio: 6 },
+  { pantalla: "dinero",   id: "reto",      titulo: "Reto de las 52 semanas", icono: "diana",      color: "c-verde",   ancho: 12, anchoMedio: 6 },
   { pantalla: "dinero",   id: "dinero",    titulo: "Dinero",                 icono: "cartera",    color: "c-verde",   ancho: 12, anchoMedio: 6 },
   { pantalla: "anio",     id: "objetivos", titulo: `Objetivos de ${Datos.anioObjetivos}`,      icono: "diana",      color: "c-violeta", ancho: 12, anchoMedio: 6 },
   { pantalla: "anio",     id: "cuadricula", titulo: "Tu año, día a día",     icono: "calendario", color: "c-verde",   ancho: 7, anchoMedio: 6 },
@@ -85,7 +87,9 @@ const TARJETAS_TODAS = [
   { pantalla: "diario",   id: "libros",    titulo: "Libros del año",         icono: "estanteria", color: "c-rosa",    ancho: 12, anchoMedio: 6 },
 ];
 // Los ejemplos no traen plan de entreno: ahí esas dos tarjetas no salen.
-const TARJETAS = TARJETAS_TODAS.filter((t) => !["entreno", "repaso"].includes(t.id) || Datos.planEntreno);
+const TARJETAS = TARJETAS_TODAS.filter((t) => !["entreno", "repaso"].includes(t.id) || Datos.planEntreno)
+  .filter((t) => t.id !== "cuenta" || Datos.fijos.length)
+  .filter((t) => t.id !== "reto" || !Almacen.verEjemplos);
 
 /* ---------- Las pantallas del menú ---------- */
 const PANTALLAS = [
@@ -254,7 +258,7 @@ function porCategorias(gastos) {
 // La deuda o lo que te deben, con lo último que hayas apuntado.
 function saldoDe(x) {
   const s = Almacen.leer("saldos", {})[x.id] || { valor: x.valor, fecha: x.fecha, fuente: x.fuente };
-  if (x.id !== "prestamo") return s;
+  if (x.id !== "prestamo") return Cuenta.hay && Datos.deudas.includes(x) ? { ...s, valor: Math.max(0, Math.round((s.valor - Cuenta.pagadoDe(x.id, s)) * 100) / 100) } : s;
   const devuelto = Dinero.movimientos.filter((m) => m.fecha > s.fecha && Dinero.sitioDe(m) === "prestamo").reduce((t, m) => t + m.importe, 0);
   return { ...s, valor: Math.max(0, s.valor - devuelto) };
 }
@@ -721,7 +725,7 @@ function bloqueExtracto() {
     </section>`;
 }
 
-const LO_DEL_EXTRACTO = { movimientos: { hasta: null, lista: [] }, gastos: [], clasificados: {} };
+const LO_DEL_EXTRACTO = { cuenta: null, movimientos: { hasta: null, lista: [] }, gastos: [], clasificados: {} };
 
 async function abrirExtracto(fichero) {
   try {
@@ -739,6 +743,7 @@ function guardarExtracto(form) {
   const { archivo, comparado } = extracto;
   const entran = [...comparado.nuevos, ...marcados("dudoso").map((i) => comparado.dudosos[i].nuevo)];
   const antes = Object.fromEntries(Object.entries(LO_DEL_EXTRACTO).map(([k, v]) => [k, Almacen.leer(k, v)]));
+  const saldoAntes = Cuenta.hay ? Cuenta.saldo() : 0;
   const listos = Dinero.anadir(entran, archivo.hasta);
   if (!listos) {
     extracto = { error: "El navegador no me deja guardar más datos. Exporta una copia y dímelo." };
@@ -753,8 +758,9 @@ function guardarExtracto(form) {
   });
   Almacen.guardar("clasificados", elegidos);
   Almacen.guardar("gastos", antes.gastos.filter((g) => !fuera.has(g.id)));
+  const conSaldo = Cuenta.trasImportar(archivo, saldoAntes);
   const revisar = listos.filter((x) => Dinero.sitioDe(x) === "revisar").length;
-  extracto = { antes, hecho: `${listos.length === 1 ? "Añadido 1 movimiento" : `Añadidos ${listos.length} movimientos`}.${revisar ? ` ${revisar === 1 ? "Queda 1" : `Quedan ${revisar}`} por revisar.` : " Todos tienen ya su categoría."}` };
+  extracto = { antes, hecho: `${listos.length === 1 ? "Añadido 1 movimiento" : `Añadidos ${listos.length} movimientos`}.${revisar ? ` ${revisar === 1 ? "Queda 1" : `Quedan ${revisar}`} por revisar.` : " Todos tienen ya su categoría."}${conSaldo ? ` Saldo al día: ${Formato.euros2.format(Cuenta.saldo())}.` : ""}` };
   mesVisto = null;
   repintar("dinero", "numeros", "datos");
 }
@@ -854,7 +860,7 @@ function tarjetaDinero() {
           ${delMes.length ? `<details class="anadir" data-abrir="todos"><summary>Ver y corregir los ${delMes.length} del banco</summary>
             <ul class="movimientos lista-larga">${delMes.map(filaBanco).join("")}</ul></details>` : ""}
         </div>
-        ${completa ? `<div class="dinero-futuro">${bloqueCobros()}${bloquePrevision()}${bloqueDeudas()}</div>` : ""}
+        ${completa ? `<div class="dinero-futuro">${Cuenta.hay ? "" : bloqueCobros() + bloquePrevision()}${bloqueDeudas()}</div>` : ""}
       </div>`,
     alerta: conLimite && gastos.length > 0 && diferencia > pres * 0.02,
     pastilla: !gastos.length || !conLimite ? "" : !actual ? (restante < 0 ? `${Formato.euros.format(-restante)} de más` : "Dentro del límite")
@@ -1055,7 +1061,7 @@ function tarjetaLibros() {
 }
 
 const PINTORES = {
-  agenda: tarjetaAgenda, horario: tarjetaHorario, cuadricula: tarjetaCuadricula, areas: tarjetaAreas, tres: tarjetaTres, numeros: tarjetaNumeros, habitos: tarjetaHabitos, entreno: tarjetaEntreno, repaso: tarjetaRepaso,
+  agenda: tarjetaAgenda, cuenta: tarjetaCuenta, reto: tarjetaReto, horario: tarjetaHorario, cuadricula: tarjetaCuadricula, areas: tarjetaAreas, tres: tarjetaTres, numeros: tarjetaNumeros, habitos: tarjetaHabitos, entreno: tarjetaEntreno, repaso: tarjetaRepaso,
   objetivos: tarjetaObjetivos, dinero: tarjetaDinero, datos: tarjetaDatos, salud: tarjetaSalud,
   animo: tarjetaAnimo, lectura: tarjetaLectura, diario: tarjetaDiario, libros: tarjetaLibros,
 };
@@ -1222,7 +1228,7 @@ function crearTarjetas() {
 // Vuelve a pintar las tarjetas indicadas (o todas) y la cabecera.
 function repintar(...ids) {
   // El horario, el año, los avisos y el repaso resumen todo lo demás: se ponen al día siempre.
-  (ids.length ? [...new Set([...ids, "horario", "cuadricula", "areas", "datos", "repaso"])] : Object.keys(PINTORES)).filter((id) => document.getElementById(id)).forEach((id) => {
+  (ids.length ? [...new Set([...ids, "cuenta", "horario", "cuadricula", "areas", "datos", "repaso"])] : Object.keys(PINTORES)).filter((id) => document.getElementById(id)).forEach((id) => {
     const tarjeta = document.getElementById(id);
     const { cuerpo, pastilla, alerta, oculta } = PINTORES[id]();
     tarjeta.hidden = !!oculta;
@@ -1258,6 +1264,11 @@ function escucharClics() {
 
     if (accion.startsWith("sem-")) {
       accionSemana(accion, b);
+    } else if (accion === "reto") {
+      Reto.cambiar(b.dataset.id);
+      repintar("reto");
+    } else if (accion.startsWith("cta-")) {
+      accionCuenta(accion, b);
     } else if (accion === "anio-dia") {
       elegirDiaAnio(b.dataset.id);
     } else if (accion.startsWith("en-")) {
@@ -1447,11 +1458,12 @@ const FORMULARIOS = {
   "form-repaso": (form) => guardarRepaso(form),
   "form-torneo": (form) => guardarTorneo(form),
   "form-extracto": (form) => guardarExtracto(form),
+  ...FORMULARIOS_CUENTA,
 
   saldo(form) {
     const valor = form.valor.value.trim() ? leerImporte(form.valor.value) : NaN;
     if (!(valor >= 0)) return mostrarError(form, "Escribe la cantidad, por ejemplo 650. Si ya no queda nada, pon 0.", form.valor);
-    Almacen.guardar("saldos", { ...Almacen.leer("saldos", {}), [form.dataset.id]: { valor, fecha: CLAVE_HOY } });
+    Almacen.guardar("saldos", { ...Almacen.leer("saldos", {}), [form.dataset.id]: { valor, fecha: CLAVE_HOY, creado: Date.now() } });
     repintar("dinero");
   },
 
