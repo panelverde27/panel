@@ -6,7 +6,7 @@
    ========================================================= */
 
 const Reto = (() => {
-  const anio = Datos.anioObjetivos;
+  const anio = Math.max(Datos.anioObjetivos, 2027); // el reto empieza en 2027, aunque el panel esté vacío
   const enero4 = new Date(anio, 0, 4);
   const lunes1 = Datos.sumarDias(enero4, -((enero4.getDay() + 6) % 7));
   const SEMANAS = Array.from({ length: 52 }, (_, i) => ({
