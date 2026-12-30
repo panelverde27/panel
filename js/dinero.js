@@ -91,8 +91,12 @@ const Dinero = (() => {
     }
   }
 
-  const delMes = (mes) => movimientos.filter((x) => x.fecha.startsWith(mes)).map((x) => ({ ...x, sitio: sitioDe(x) }));
-  const esDiaADia = (sitio) => Datos.CATEGORIAS.includes(sitio);
+  const todosDelMes = (mes) => movimientos.filter((x) => x.fecha.startsWith(mes)).map((x) => ({ ...x, sitio: sitioDe(x) }));
+  // Los gastos cuentan desde el día que elegiste; lo anterior sigue guardado para no repetirlo al importar.
+  const cuenta = (x) => x.fecha >= (Datos.gastosDesde || "");
+  const delMes = (mes) => todosDelMes(mes).filter(cuenta);
+  // Una categoría que quitaste sigue contando para lo que ya tenías apuntado en ella.
+  const esDiaADia = (sitio) => Datos.CATEGORIAS.includes(sitio) || Almacen.leer("categorias", []).some((c) => c.nombre === sitio);
 
   /* ---------- Fijos: el próximo cobro de cada uno ----------
      Si el banco ya lo ha cobrado por esas fechas, salta al mes siguiente. */
@@ -119,14 +123,15 @@ const Dinero = (() => {
   // Nómina de un mes: la que has pasado, si no la del banco, si no la prevista.
   function nominaDe(mes) {
     if (Datos.nominas[mes]) return { importe: Datos.nominas[mes], real: true };
-    const cobrado = delMes(mes).filter((x) => limpiar(x.concepto).includes("NOMINA")).reduce((s, x) => s + x.importe, 0);
+    const cobrado = todosDelMes(mes).filter((x) => limpiar(x.concepto).includes("NOMINA")).reduce((s, x) => s + x.importe, 0);
     if (cobrado) return { importe: cobrado, real: true };
     return { importe: (Datos.nomina.desde + Datos.nomina.hasta) / 2, real: false };
   }
 
   return {
     get movimientos() { return movimientos; },
-    get hasta() { return hasta; },
-    recargar, anadir, delMes, sitioDe, elegir, esSuelto, esDiaADia, proximosCobros, totalFijos, nominaDe,
+    get hasta() { return hasta && hasta >= (Datos.gastosDesde || "") ? hasta : null; },
+    get hayBanco() { return !!hasta; },
+    recargar, anadir, cuenta, todosDelMes, delMes, sitioDe, elegir, esSuelto, esDiaADia, proximosCobros, totalFijos, nominaDe,
   };
 })();

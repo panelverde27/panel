@@ -63,7 +63,7 @@ function tarjetaReto() {
       <div class="barra barra-dinero"><span style="width:${(r.guardado / r.total) * 100}%"></span></div>
       ${destacada}${atraso}
       <div class="reto-semanas">${r.semanas.map(casilla).join("")}</div>
-      <p class="nota">Toca una semana cuando pases el dinero a tu cuenta aparte${Datos.fijos.length ? ": se resta del saldo de «Tu cuenta»" : ""}. Si te equivocas, tócala otra vez.</p>`,
+      <p class="nota">Toca una semana cuando pases el dinero a tu cuenta aparte${Datos.fijosTodos?.length ? ": se resta del saldo de «Tu cuenta»" : ""}. Si te equivocas, tócala otra vez.</p>`,
     pastilla: `${r.hechas.length} de 52 semanas`,
   };
 }

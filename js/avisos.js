@@ -188,7 +188,7 @@ function calcularSemana(lun) {
   const entrenados = vividos.filter((f) => entrenoEn(f));
   const meses = [...new Set(vividos.map(mesDe))];
   const gastos = meses.flatMap((m) => gastosDelMes(m)).filter((g) => { const k = Datos.clave(g.fecha); return k >= desde && k <= hasta; });
-  const bancoAlDia = Dinero.hasta && Dinero.hasta >= Datos.clave(vividos[vividos.length - 1]);
+  const bancoAlDia = Dinero.hasta ? Dinero.hasta >= Datos.clave(vividos[vividos.length - 1]) : !!Datos.gastosDesde && gastos.length > 0; // si los apuntas tú, valen los tuyos
   return {
     dias, vividos, sesiones, entrenados,
     planeados: toca.length,

@@ -49,7 +49,7 @@ const Cuenta = (() => {
   // Sin marcar, pero el saldo de partida ya lo lleva: es de antes, o el extracto lo trae.
   function enElSaldo(x) {
     const p = partida();
-    if (x.sinDia) return !!x.fijo && x.fecha.slice(0, 7) <= p.fecha.slice(0, 7) && Dinero.delMes(x.fecha.slice(0, 7)).some((m) => m.sitio === `fijo:${x.fijo}` && m.fecha <= p.fecha);
+    if (x.sinDia) return !!x.fijo && x.fecha.slice(0, 7) <= p.fecha.slice(0, 7) && Dinero.todosDelMes(x.fecha.slice(0, 7)).some((m) => m.sitio === `fijo:${x.fijo}` && m.fecha <= p.fecha);
     if (x.fecha < p.fecha) return true;
     if (!x.fijo) return false;
     const [a, b] = [-6, 6].map((n) => Datos.clave(Datos.sumarDias(fechaDeClave(x.fecha), n)));
@@ -160,6 +160,7 @@ function tarjetaCuenta() {
               <label class="campo"><span>Día</span><input type="date" name="fecha" min="${CLAVE_HOY}"></label></div>
               <label class="campo"><span>El dinero</span><select name="signo"><option value="-1">Sale de mi cuenta</option><option value="1">Entra en mi cuenta</option></select></label>
               ${ERROR}<button type="submit" class="boton">Añadir</button></form></details>
+          ${bloqueFijos()}
         </div>
         <div>
           <h3 class="subtitulo">Pendiente hasta el ${corta(r.fin)}</h3>
@@ -172,6 +173,36 @@ function tarjetaCuenta() {
     alerta: r.sobra < 0,
     pastilla: r.sobra < 0 ? `Faltan ${Formato.euros.format(-r.sobra)}` : `${Formato.euros.format(r.libre)} libres`,
   };
+}
+
+/* ---------- Tus gastos fijos: quitar los que ya no pagas ---------- */
+function bloqueFijos() {
+  const todos = Datos.fijosTodos;
+  const quitados = todos.filter((x) => !Datos.fijos.includes(x));
+  const e = Formato.euros2.format;
+  const fila = (x, boton) => `<li class="fijo-fila"><span class="previsto-texto"><span class="previsto-nombre">${esc(x.nombre)}</span><small>${x.dia ? `día ${x.dia}` : "sin día fijo"}</small></span>
+      <span class="movimiento-importe">${e(x.importe)}</span>${boton}</li>`;
+  const poner = (x) => `<button type="button" class="enlace" data-accion="cta-fijo" data-id="${esc(x.id)}" aria-label="Volver a poner ${esc(x.nombre)}">Volver a poner</button>`;
+  return `<details class="anadir" data-abrir="fijos"><summary>${icono("menos")} Quitar gastos fijos</summary>
+      <div class="fijos-caja">
+        <p class="nota">Ahora tienes ${Datos.fijos.length}: ${e(Dinero.totalFijos())} al mes. Al quitar uno deja de contar en este mes y en los siguientes. En el banco o en la empresa lo tienes que cancelar tú.</p>
+        <ul class="previstos">${Datos.fijos.map((x) => fila(x, botonBorrar("cta-fijo", x.id, x.nombre))).join("")}</ul>
+        ${quitados.length ? `<h3 class="subtitulo cuenta-luego">Quitados</h3><ul class="previstos">${quitados.map((x) => fila(x, poner(x))).join("")}</ul>` : ""}
+      </div></details>`;
+}
+
+/* ---------- Categorías que añades ---------- */
+function bloqueCategorias() {
+  if (Almacen.verEjemplos) return "";
+  const mias = Almacen.leer("categorias", []).filter((c) => !c.quitada);
+  return `<details class="anadir" data-abrir="categorias"><summary>${icono("mas")} Añadir una categoría</summary>
+      <form class="form-suelto" id="form-categoria" novalidate>
+        <div class="fila-dos"><label class="campo"><span>Nombre</span><input name="nombre" maxlength="30" placeholder="Ej.: Mascota" autocomplete="off"></label>
+        <label class="campo"><span>Límite al mes (opcional)</span><input name="limite" inputmode="decimal" placeholder="0,00 €" autocomplete="off"></label></div>
+        <p class="nota">El límite se suma a tu presupuesto del mes, que ahora es de ${Formato.euros.format(Datos.presupuesto)}.</p>
+        ${ERROR}<button type="submit" class="boton">Añadir categoría</button>
+        ${mias.length ? `<ul class="previstos">${mias.map((c) => `<li class="fijo-fila"><span class="previsto-nombre">${esc(c.nombre)}</span><span class="movimiento-importe">${c.limite ? Formato.euros.format(c.limite) : "sin límite"}</span>${botonBorrar("cta-categoria", c.id, c.nombre)}</li>`).join("")}</ul>` : ""}
+      </form></details>`;
 }
 
 function accionCuenta(accion, b) {
@@ -190,10 +221,31 @@ function accionCuenta(accion, b) {
     if (Datos.previstos.some((x) => x.id === id)) Almacen.guardar("previstos-quitados", { ...Almacen.leer("previstos-quitados", {}), [id]: true });
     else Almacen.guardar("previstos", Almacen.leer("previstos", []).filter((x) => x.id !== id));
   }
+  if (accion === "cta-fijo") {
+    const q = { ...Almacen.leer("fijos-quitados", {}) };
+    if (q[id]) delete q[id]; else q[id] = true;
+    Almacen.guardar("fijos-quitados", q);
+  }
+  if (accion === "cta-categoria") Almacen.guardar("categorias", Almacen.leer("categorias", []).map((c) => (c.id === id ? { ...c, quitada: true } : c)));
   repintar("dinero");
 }
 
 const FORMULARIOS_CUENTA = {
+  "form-categoria"(form) {
+    const nombre = mayuscula(form.nombre.value.trim().replace(/\s+/g, " "));
+    const limite = form.limite.value.trim() ? leerImporte(form.limite.value) : 0;
+    const igual = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    if (!nombre) return mostrarError(form, "Escribe el nombre de la categoría.", form.nombre);
+    if (Datos.CATEGORIAS.some((c) => igual(c) === igual(nombre))) return mostrarError(form, "Ya tienes una categoría con ese nombre.", form.nombre);
+    if (!(limite >= 0)) return mostrarError(form, "Escribe el límite, por ejemplo 40, o déjalo vacío.", form.limite);
+    // Si la habías quitado, vuelve la misma, con sus gastos.
+    const todas = Almacen.leer("categorias", []);
+    const antigua = todas.find((c) => igual(c.nombre) === igual(nombre));
+    Almacen.guardar("categorias", antigua ? todas.map((c) => (c === antigua ? { id: c.id, nombre: c.nombre, limite } : c)) : [...todas, { id: `c${Date.now()}`, nombre, limite }]);
+    repintar("dinero");
+    const elegir = document.querySelector("#form-gasto [name=categoria]");
+    if (elegir) elegir.value = antigua ? antigua.nombre : nombre;
+  },
   "form-cuenta"(form) {
     const valor = form.valor.value.trim() ? leerImporte(form.valor.value) : NaN;
     if (Number.isNaN(valor)) return mostrarError(form, "Escribe el saldo, por ejemplo 1.250,40.", form.valor);

@@ -88,7 +88,7 @@ const TARJETAS_TODAS = [
 ];
 // Los ejemplos no traen plan de entreno: ahí esas dos tarjetas no salen.
 const TARJETAS = TARJETAS_TODAS.filter((t) => !["entreno", "repaso"].includes(t.id) || Datos.planEntreno)
-  .filter((t) => t.id !== "cuenta" || Datos.fijos.length)
+  .filter((t) => t.id !== "cuenta" || Datos.fijosTodos?.length)
   .filter((t) => t.id !== "reto" || !Almacen.verEjemplos);
 
 /* ---------- Las pantallas del menú ---------- */
@@ -231,7 +231,7 @@ function gastosDelMes(mes = mesDe(HOY)) {
   const muestra = mes === mesDe(HOY) ? Datos.gastos(a, m - 1, HOY.getDate()) : [];
   const banco = Dinero.delMes(mes).filter((x) => Dinero.esDiaADia(x.sitio))
     .map((x) => ({ ...x, fecha: fechaDeClave(x.fecha), categoria: x.sitio, importe: -x.importe, banco: true }));
-  const mios = Almacen.leer("gastos", []).filter((g) => g.fecha.startsWith(mes))
+  const mios = Almacen.leer("gastos", []).filter((g) => g.fecha.startsWith(mes) && Dinero.cuenta(g))
     .map((g) => ({ ...g, fecha: fechaDeClave(g.fecha), mio: true }));
   return ordenar([...muestra, ...banco, ...mios]);
 }
@@ -580,7 +580,7 @@ const SITIOS = [
 function nombreSitio(sitio) {
   const s = SITIOS.find(([v]) => v === sitio);
   if (s) return s[1];
-  if (sitio.startsWith("fijo:")) return (Datos.fijos.find((f) => `fijo:${f.id}` === sitio) || { nombre: "Gasto fijo" }).nombre;
+  if (sitio.startsWith("fijo:")) return (Datos.fijosTodos.find((f) => `fijo:${f.id}` === sitio) || { nombre: "Gasto fijo" }).nombre;
   return sitio === "revisar" ? "Por revisar" : sitio;
 }
 function selectorSitio(mov) {
@@ -588,7 +588,7 @@ function selectorSitio(mov) {
   const suelta = mov.sitio.startsWith("fijo:") && mov.sitio !== "fijo:dientes" ? opcion(mov.sitio, nombreSitio(mov.sitio)) : "";
   return `<select class="elegir-sitio" data-id="${esc(mov.id)}" aria-label="Dónde va ${esc(mov.concepto)}, ${Formato.euros2.format(mov.importe)}">
     ${opcion("revisar", mov.sitio === "revisar" ? "Elige…" : "Por revisar")}${suelta}
-    <optgroup label="Día a día">${Datos.CATEGORIAS.map((c) => opcion(c, c)).join("")}</optgroup>
+    <optgroup label="Día a día">${[...new Set([...Datos.CATEGORIAS, ...(Dinero.esDiaADia(mov.sitio) ? [mov.sitio] : [])])].map((c) => opcion(c, c)).join("")}</optgroup>
     <optgroup label="Otros sitios">${SITIOS.map(([v, t]) => opcion(v, t)).join("")}</optgroup>
   </select>`;
 }
@@ -759,8 +759,9 @@ function guardarExtracto(form) {
   Almacen.guardar("clasificados", elegidos);
   Almacen.guardar("gastos", antes.gastos.filter((g) => !fuera.has(g.id)));
   const conSaldo = Cuenta.trasImportar(archivo, saldoAntes);
-  const revisar = listos.filter((x) => Dinero.sitioDe(x) === "revisar").length;
-  extracto = { antes, hecho: `${listos.length === 1 ? "Añadido 1 movimiento" : `Añadidos ${listos.length} movimientos`}.${revisar ? ` ${revisar === 1 ? "Queda 1" : `Quedan ${revisar}`} por revisar.` : " Todos tienen ya su categoría."}${conSaldo ? ` Saldo al día: ${Formato.euros2.format(Cuenta.saldo())}.` : ""}` };
+  const antiguos = listos.filter((x) => !Dinero.cuenta(x)).length;
+  const revisar = listos.filter((x) => Dinero.cuenta(x) && Dinero.sitioDe(x) === "revisar").length;
+  extracto = { antes, hecho: `${listos.length === 1 ? "Añadido 1 movimiento" : `Añadidos ${listos.length} movimientos`}.${revisar ? ` ${revisar === 1 ? "Queda 1" : `Quedan ${revisar}`} por revisar.` : " Todos tienen ya su categoría."}${antiguos ? ` ${antiguos === 1 ? "1 es" : `${antiguos} son`} de antes del ${Formato.fechaCorta.format(fechaDeClave(Datos.gastosDesde))} y no ${antiguos === 1 ? "suma" : "suman"}.` : ""}${conSaldo ? ` Saldo al día: ${Formato.euros2.format(Cuenta.saldo())}.` : ""}` };
   mesVisto = null;
   repintar("dinero", "numeros", "datos");
 }
@@ -793,7 +794,7 @@ function tarjetaDinero() {
   };
 
   // Meses con movimientos, para ir hacia atrás.
-  const meses = [...new Set([...Dinero.movimientos.map((x) => x.fecha.slice(0, 7)), ...Almacen.leer("gastos", []).map((g) => g.fecha.slice(0, 7)), mesDe(HOY)])].sort();
+  const meses = [...new Set([...[...Dinero.movimientos, ...Almacen.leer("gastos", [])].filter(Dinero.cuenta).map((x) => x.fecha.slice(0, 7)), mesDe(HOY)])].sort();
   const pos = meses.indexOf(mes);
   const flecha = (i, texto, signo) => `<button type="button" class="mini" data-accion="mes" data-id="${meses[i] || ""}" aria-label="${texto}" title="${texto}" ${meses[i] ? "" : "disabled"}>${signo}</button>`;
   const nav = meses.length > 1 ? `<div class="meses-nav">${flecha(pos - 1, "Mes anterior", "‹")}<strong>${mayuscula(nombreMes)} ${mes.slice(0, 4)}</strong>${flecha(pos + 1, "Mes siguiente", "›")}</div>` : "";
@@ -819,7 +820,7 @@ function tarjetaDinero() {
     : restante < 0 ? `Te has pasado <strong>${Formato.euros.format(-restante)}</strong> del presupuesto.`
     : actual ? `Te quedan <strong>${Formato.euros.format(restante)}</strong> para ${diasQuedan === 1 ? "hoy" : `${diasQuedan} días`}: unos ${Formato.euros.format(restante / diasQuedan)} al día.`
     : `Te sobraron <strong>${Formato.euros.format(restante)}</strong>.`;
-  const completa = Datos.fijos.length > 0;
+  const completa = !!Datos.fijosTodos?.length;
 
   return {
     cuerpo: `
@@ -838,9 +839,10 @@ function tarjetaDinero() {
             ${Graficos.acumulado(acumulado, { dias, total: pres, etiqueta: `Gasto acumulado de ${nombreMes}` })}
             <div class="eje"><span>1 de ${nombreMes}</span><span>${dias} de ${nombreMes}</span></div>
             <div class="leyenda"><span><i class="l-linea"></i>Lo gastado</span><span><i class="l-puntos"></i>Ritmo para no pasarte</span></div>
-          </div>` : `<p class="vacio">Aún no hay gastos del día a día en ${nombreMes}. Tienes ${Formato.euros.format(pres)} para todo el mes.</p>`}
+          </div>` : `<p class="vacio">Aún no hay gastos del día a día en ${nombreMes}. ${conLimite ? `Tienes ${Formato.euros.format(pres)} para todo el mes.` : `Tus límites empiezan en ${Formato.mes.format(fechaDeClave(`${Datos.limitesDesde}-01`))}: ${Formato.euros.format(pres)} al mes.`}</p>`}
           ${categorias.length ? `<ul class="categorias">${categorias.map(filaCategoria).join("")}</ul>` : ""}
-          ${hasta ? `<p class="nota">Movimientos del banco hasta el ${Formato.fechaCorta.format(fechaDeClave(hasta))}. Lo de después, solo si lo apuntas tú.</p>
+          ${bloqueCategorias()}
+          ${Dinero.hayBanco ? `<p class="nota">${hasta ? `Movimientos del banco hasta el ${Formato.fechaCorta.format(fechaDeClave(hasta))}. Lo de después, solo si lo apuntas tú.` : `Tus gastos cuentan desde el ${Formato.fechaCorta.format(fechaDeClave(Datos.gastosDesde))}. Apúntalos aquí abajo o importa el extracto.`}</p>
           <button type="button" class="boton-suave" data-accion="extracto">${icono("mas")} Importar extracto</button>` : ""}
           <form class="form-gasto" id="form-gasto" novalidate>
             <h3 class="subtitulo">Añadir un gasto</h3>
@@ -856,7 +858,7 @@ function tarjetaDinero() {
         <div class="dinero-lado">
           ${bloqueRevisar(delMes)}
           ${todos.length ? `<h3 class="subtitulo">Últimos movimientos</h3>
-          <ul class="movimientos">${todos.slice(0, 5).map((x) => (x.html ? filaResumen(x) : filaMia(x))).join("")}</ul>` : ""}
+          <ul class="movimientos">${todos.slice(0, 5).map((x) => (x.html ? filaResumen(x) : filaMia(x))).join("")}</ul>` : completa ? `<h3 class="subtitulo">Últimos movimientos</h3><p class="vacio">Aquí irá saliendo cada gasto que apuntes.</p>` : ""}
           ${delMes.length ? `<details class="anadir" data-abrir="todos"><summary>Ver y corregir los ${delMes.length} del banco</summary>
             <ul class="movimientos lista-larga">${delMes.map(filaBanco).join("")}</ul></details>` : ""}
         </div>
