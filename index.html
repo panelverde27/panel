@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Panel de vida</title>
+  <!-- Nada puede salir de aquí hacia otras webs -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; form-action 'none'; base-uri 'none'; object-src 'none'">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Mi panel">
+  <meta name="theme-color" content="#050D09">
+  <link rel="apple-touch-icon" href="iconos/icono-180.png">
+  <link rel="icon" href="iconos/icono-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/estilos.css">
+  <!-- Se carga antes que la página para poner el modo claro u oscuro sin parpadeo -->
+  <script src="js/almacen.js"></script>
+</head>
+<body>
+  <div class="marco">
+
+    <header class="superior">
+      <a class="marca" href="#/hoy">
+        <span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span class="marca-nombre">Panel de vida</span>
+      </a>
+
+      <nav class="menu" id="menu" aria-label="Menú"></nav>
+
+      <div class="superior-fin">
+        <div class="anio">
+          <div class="anio-texto"><strong id="anio-pct">—</strong><span id="anio-detalle"></span></div>
+          <div class="barra"><span id="anio-barra"></span></div>
+        </div>
+        <button class="boton-tema" id="boton-tema" type="button" aria-label="Cambiar entre modo claro y oscuro"></button>
+      </div>
+    </header>
+
+    <main class="principal">
+      <header class="cabecera cabecera-pantalla" id="cabecera-pantalla" hidden>
+        <div class="cabecera-texto">
+          <p class="fecha" id="fecha-pantalla"></p>
+          <h1 class="saludo" id="titulo-pantalla"></h1>
+        </div>
+      </header>
+
+      <header class="cabecera" id="cabecera-hoy">
+        <div class="cabecera-texto">
+          <p class="fecha" id="fecha"></p>
+          <h1 class="saludo" id="saludo"></h1>
+          <div class="foco" id="foco"></div>
+          <p class="aviso-dinero" id="aviso-dinero" hidden></p>
+        </div>
+        <div class="tu-dia" id="tu-dia" aria-live="polite"></div>
+      </header>
+
+      <section class="rejilla" id="rejilla" aria-label="Tarjetas"></section>
+
+      <footer class="pie" id="pie" hidden>
+        <button type="button" class="enlace" id="exportar">Exportar copia</button>
+        <button type="button" class="enlace" id="importar">Importar copia</button>
+        <button type="button" class="enlace enlace-suave" id="ver-ejemplos">Ver los ejemplos</button>
+      </footer>
+    </main>
+
+  </div>
+
+  <div class="aviso-ejemplos" id="aviso-ejemplos" role="status" hidden>
+    <span><strong>Estás viendo ejemplos.</strong> Tus datos están a salvo y no se tocan.</span>
+    <button type="button" class="boton" id="volver">Volver a mis datos</button>
+  </div>
+
+  <script src="js/ejemplos.js"></script>
+  <script src="js/datos.js"></script>
+  <script src="js/dinero.js"></script>
+  <script src="js/extracto.js"></script>
+  <script src="js/graficos.js"></script>
+  <script src="js/entreno.js"></script>
+  <script src="js/avisos.js"></script>
+  <script src="js/semana.js"></script>
+  <script src="js/anio.js"></script>
+  <script src="js/copia.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/sin-conexion.js"></script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "name": "Panel de vida",
+  "short_name": "Mi panel",
+  "lang": "es",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#050D09",
+  "theme_color": "#050D09",
+  "icons": [
+    {
+      "src": "iconos/icono-180.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "iconos/icono-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
