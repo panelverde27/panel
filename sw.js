@@ -1,5 +1,5 @@
 // Hecho por preparar-movil.sh. Guarda solo el diseño y el código, nunca tus datos.
-const VERSION = "panel-4e02ceb94282";
+const VERSION = "panel-ba7ce0d2ba46";
 const ARCHIVOS = [
   "./",
   "css/estilos.css",
@@ -12,12 +12,14 @@ const ARCHIVOS = [
   "js/app.js",
   "js/avisos.js",
   "js/copia.js",
+  "js/cuenta.js",
   "js/datos.js",
   "js/dinero.js",
   "js/ejemplos.js",
   "js/entreno.js",
   "js/extracto.js",
   "js/graficos.js",
+  "js/reto.js",
   "js/semana.js",
   "js/sin-conexion.js",
   "manifest.webmanifest"
